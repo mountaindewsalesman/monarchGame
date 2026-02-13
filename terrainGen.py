@@ -6,6 +6,25 @@ import math
 import random
 from perlin_noise import PerlinNoise
 
+def lerpRgb(color1, color2, percent):
+    # Convert percent (0–100) to 0–1
+    t = percent / 100.0
+
+    # Helper to parse string format if needed
+    def parse(color):
+        if isinstance(color, str):
+            nums = color[4:-1].split(',')
+            return tuple(map(int, nums))
+        return color
+
+    r1, g1, b1 = parse(color1)
+    r2, g2, b2 = parse(color2)
+
+    r = int(r1 + (r2 - r1) * t)
+    g = int(g1 + (g2 - g1) * t)
+    b = int(b1 + (b2 - b1) * t)
+
+    return f"rgb({r},{g},{b})"
 
 def genTerrain(seed):
     #process seed
@@ -22,14 +41,15 @@ def genTerrain(seed):
     #Get base terrain values
     noise = PerlinNoise(octaves=6, seed=seed)
     random.seed(seed)
-    tW, tH = 88,88
+    tW, tH = 88*5,88*5
     roughZoom = 3
-    mtnZoom = 0.25
-    mtnPercent = 10
-    wtrPercent = 30
+    mtnZoom = 0.5
+    mtnPercent = 7
+    wtrPercent = 40
     riverPercentMtn = 3
     riverPercentGrass = 0.3
     riverIter = 30
+    #1 block = 10km
 
 
     rough = [
@@ -39,7 +59,7 @@ def genTerrain(seed):
 
     
     mountains = [
-        [(noise([(i/tW)*mtnZoom*2, (j/tH)*mtnZoom*2])*1.1) for j in range(tW)]
+        [(noise([(i/tW)*mtnZoom, (j/tH)*mtnZoom])*1.1) for j in range(tW)]
         for i in range(tH)
     ]
 
@@ -80,25 +100,54 @@ def genTerrain(seed):
             # Water
             til = {"color": f"rgb(1,1,{int(v*1.8)})", "type": "ocean", "height": v}
         elif(v < water_threshold + 6):
-            til = {"color": "rgb(230,199,115)", "type": "sand", "height": v}
+            til = {"color": f"rgb(230,{random.randint(190,210)},115)", "type": "sand", "height": v}
         elif(v > mtn_threshold + 20):
             sn = min(255, int((v - mtn_threshold) * 1.5) + 200)
             til = {"color": f"rgb({sn},{sn},{sn})", "type": "snowPeak", "height": v}
         elif(v > mtn_threshold+random.randint(-5, 5)):
+            #if(random.uniform(0, 100) < riverPercentMtn):
+            #    til = {"color": f"rgb(30,80,{random.randint(180, 255)})", "type": "riverBase", "height": v}
+            #else:
             c = int((v - mtn_threshold+random.randint(55,65)) * 1.5)
             c = max(1, min(255, c))
-            if(random.uniform(0, 100) < riverPercentMtn):
-                til = {"color": f"rgb(50,80,{random.randint(180, 255)})", "type": "riverBase", "height": v}
-            else:
-                til = {"color": f"rgb({c},{c},{c})", "type": "rock", "height": v}
+            til = {"color": f"rgb({c},{c},{c})", "type": "rock", "height": v}
         else:
-            if(random.uniform(0, 100) < riverPercentGrass):
-                til = {"color": f"rgb(50,80,{random.randint(180, 255)})", "type": "riverBase", "height": v}
-            else:
-                til = {"color": f"rgb(1,{(v - water_threshold)+130 + random.randint(-5, 5)},1)", "type": "grass", "height": v}
+            #if(random.uniform(0, 100) < riverPercentGrass):
+            #    til = {"color": f"rgb(30,80,{random.randint(180, 255)})", "type": "riverBase", "height": v}
+            #else:
+            til = {"color": f"rgb(1,{(v - water_threshold)+130 + random.randint(-5, 5)},1)", "type": "grass", "height": v}
 
         return til
     terrainAttributes = [[noise_to_color(terrain[y][x]) for x in range(tW)] for y in range(tH)]
+
+    #Generate wind map
+    windDir = [random.choice([-1, 1]), random.choice([-1, 1])]
+    windNoised1 = PerlinNoise(octaves=2, seed=seed+1)
+    windNoised2 = PerlinNoise(octaves=2, seed=seed+2)
+    windMap = [[[windNoised1([(i/tW)*mtnZoom*1.5, (j/tH)*mtnZoom*1.5]), windNoised2([(i/tW)*mtnZoom, (j/tH)*mtnZoom])] for j in range(tW)] for i in range(tH)]
+    windMapWeight = 0.0
+    windMap = [[(windMap[y][x][0]*2*windMapWeight + windDir[0]*(1-windMapWeight), windMap[y][x][1]*2*windMapWeight + windDir[1]*(1-windMapWeight)) for x in range(tW)] for y in range(tH)]
+
+    ##DEBUG WINDMAP
+    #import numpy as np, matplotlib.pyplot as plt; f=np.array(windMap)[::4,::4]; y,x=np.mgrid[0:f.shape[0],0:f.shape[1]]; plt.quiver(x,y,f[:,:,0],f[:,:,1], angles='xy', scale_units='xy', scale=1); plt.gca().invert_yaxis(); plt.show()
+    ##
+    terrainAttributes = [[{**terrainAttributes[y][x], "wetness": 0} for x in range(tW)] for y in range(tH)]
+
+    for y in range(tH):
+        for x in range(tW):
+            if terrainAttributes[y][x]["type"] == "ocean":
+                terrainAttributes[y][x]["wetness"] = 1
+            else:
+                upwindTileDirs = [[x-windMap[y][x][0], y-windMap[y][x][1]], [x-windMap[y][x][0]*2, y-windMap[y][x][1]*2], [x-windMap[y][x][0]*3, y-windMap[y][x][1]*3]]
+                upwindTileDirs = [
+                    [int(round(d[0])), int(round(d[1]))] for d in upwindTileDirs
+                ]
+                upwindTileDirs = [
+                    d for d in upwindTileDirs
+                    if x+d[0] >= 0 and x+d[0] < tW and y+d[1] >= 0 and y+d[1] < tH 
+                    #and not d[0] == 0 and not d[1] == 0
+                ]
+                print(x, y, upwindTileDirs)
 
     for i in range(riverIter):
         bases = 0
@@ -116,9 +165,11 @@ def genTerrain(seed):
                         directions.append((y, x-1))
                     if x < tW - 1:
                         directions.append((y, x+1))
-                    for direction in directions:
-                        if terrainAttributes[direction[0]][direction[1]]["type"] in ["riverBase", "snowPeak"] or terrainAttributes[direction[0]][direction[1]]["height"] >= terrainAttributes[y][x]["height"]:
-                            directions.remove(direction)
+                    directions = [ 
+                        d for d in directions 
+                        if terrainAttributes[d[0]][d[1]]["type"] not in ["riverBase", "snowPeak"] 
+                        and terrainAttributes[d[0]][d[1]]["height"] < terrainAttributes[y][x]["height"]
+                    ]
                     if len(directions) > 0:
                         
                         #find lowest direction
@@ -132,9 +183,9 @@ def genTerrain(seed):
                             newTerrainAttributes[next_tile[0]][next_tile[1]]["color"] = f"rgb(50,80,{random.randint(180, 255)})"
                             newTerrainAttributes[next_tile[0]][next_tile[1]]["type"] = "riverBase"
                         newTerrainAttributes[y][x]["type"] = "river"
-                        newTerrainAttributes[y][x]["color"] = f"rgb(50,80,{random.randint(180, 255)})"
+                        newTerrainAttributes[y][x]["color"] = f"rgb(30,80,{random.randint(180, 255)})"
                     else:
-                        newTerrainAttributes[y][x]["color"] = f"rgb(50,80,{random.randint(180, 255)})"
+                        newTerrainAttributes[y][x]["color"] = f"rgb(30,80,{random.randint(180, 255)})"
         terrainAttributes = newTerrainAttributes
 
     #Render the list
@@ -154,5 +205,6 @@ def genTerrain(seed):
 
 console = Console()
 terrain = genTerrain("random")
+#782879977003
 for line in terrain:
     console.print(line)

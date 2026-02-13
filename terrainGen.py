@@ -41,7 +41,7 @@ def genTerrain(seed):
     #Get base terrain values
     noise = PerlinNoise(octaves=6, seed=seed)
     random.seed(seed)
-    tW, tH = 88*5,88*5
+    tW, tH = 88,88
     roughZoom = 3
     mtnZoom = 0.5
     mtnPercent = 7
@@ -49,6 +49,7 @@ def genTerrain(seed):
     riverPercentMtn = 3
     riverPercentGrass = 0.3
     riverIter = 30
+    windIter = 30
     #1 block = 10km
 
 
@@ -85,7 +86,7 @@ def genTerrain(seed):
 
 
     #process into colors
-    def noise_to_color(value):
+    def baseBiomes(value):
         # FIX 2: Clamp the value to ensure it stays within valid RGB range
         # Even with amplitude fixes, noise can occasionally spike.
         v = int((value + 1) * 127.5)
@@ -118,14 +119,14 @@ def genTerrain(seed):
             til = {"color": f"rgb(1,{(v - water_threshold)+130 + random.randint(-5, 5)},1)", "type": "grass", "height": v}
 
         return til
-    terrainAttributes = [[noise_to_color(terrain[y][x]) for x in range(tW)] for y in range(tH)]
+    terrainAttributes = [[baseBiomes(terrain[y][x]) for x in range(tW)] for y in range(tH)]
 
     #Generate wind map
     windDir = [random.choice([-1, 1]), random.choice([-1, 1])]
     windNoised1 = PerlinNoise(octaves=2, seed=seed+1)
     windNoised2 = PerlinNoise(octaves=2, seed=seed+2)
     windMap = [[[windNoised1([(i/tW)*mtnZoom*1.5, (j/tH)*mtnZoom*1.5]), windNoised2([(i/tW)*mtnZoom, (j/tH)*mtnZoom])] for j in range(tW)] for i in range(tH)]
-    windMapWeight = 0.0
+    windMapWeight = 0.4
     windMap = [[(windMap[y][x][0]*2*windMapWeight + windDir[0]*(1-windMapWeight), windMap[y][x][1]*2*windMapWeight + windDir[1]*(1-windMapWeight)) for x in range(tW)] for y in range(tH)]
 
     ##DEBUG WINDMAP
@@ -133,21 +134,63 @@ def genTerrain(seed):
     ##
     terrainAttributes = [[{**terrainAttributes[y][x], "wetness": 0} for x in range(tW)] for y in range(tH)]
 
+    knownOcean = []
     for y in range(tH):
         for x in range(tW):
             if terrainAttributes[y][x]["type"] == "ocean":
                 terrainAttributes[y][x]["wetness"] = 1
-            else:
-                upwindTileDirs = [[x-windMap[y][x][0], y-windMap[y][x][1]], [x-windMap[y][x][0]*2, y-windMap[y][x][1]*2], [x-windMap[y][x][0]*3, y-windMap[y][x][1]*3]]
-                upwindTileDirs = [
-                    [int(round(d[0])), int(round(d[1]))] for d in upwindTileDirs
-                ]
-                upwindTileDirs = [
-                    d for d in upwindTileDirs
-                    if x+d[0] >= 0 and x+d[0] < tW and y+d[1] >= 0 and y+d[1] < tH 
-                    #and not d[0] == 0 and not d[1] == 0
-                ]
-                print(x, y, upwindTileDirs)
+                if(not knownOcean):
+                    knownOcean = [x, y]
+
+    for i in range(windIter):
+        newTerrainAttributes = [[tile.copy() for tile in row] for row in terrainAttributes]
+        for y in range(tH):
+            for x in range(tW):
+                if not terrainAttributes[y][x]["type"] == "ocean":
+                    upwindTiles = [[x-windMap[y][x][0], y-windMap[y][x][1]], [x-windMap[y][x][0]*2, y-windMap[y][x][1]*2], [x-windMap[y][x][0]*3, y-windMap[y][x][1]*3]]
+                    
+                    upwindTiles = [
+                        [int(round(d[0]+random.uniform(-1, 1))), int(round(d[1]+random.uniform(-1, 1)))] for d in upwindTiles
+                    ]
+                    upwindTiles = [
+                        # Remove duplicates of the current tile
+                        d for d in upwindTiles
+                        if not d[0] == x and not d[1] == y
+                    ]
+                    #tiles outside map are considered ocean
+                    for i in range(len(upwindTiles)):
+                        if upwindTiles[i][0] < 0 or upwindTiles[i][0] >= tW or upwindTiles[i][1] < 0 or upwindTiles[i][1] >= tH:
+                            upwindTiles[i] = knownOcean
+
+                    dirLen = len(upwindTiles)
+                    wetnessMult = 0
+                    if dirLen != 0:
+                        avgWetness = 0
+                        avgSlope = 0
+                        for i in range (dirLen):
+                            if(terrainAttributes[upwindTiles[i][1]][upwindTiles[i][0]]["type"] == "ocean"):
+                                avgWetness = 1
+                                avgSlope = 0
+                                dirLen = 1
+                                break
+                            else:
+                                avgWetness += terrainAttributes[upwindTiles[i][1]][upwindTiles[i][0]]["wetness"]
+                                avgSlope += terrainAttributes[upwindTiles[i][1]][upwindTiles[i][0]]["height"] - terrainAttributes[y][x]["height"]
+                        avgWetness /= dirLen
+                        avgSlope /= dirLen
+                        #20 is like how much the slopiness affects the wetness. Higher means less effect, lower means more effect.
+                        wetnessMult = 1/(1+math.exp(-avgSlope/3))
+                        
+                        newTerrainAttributes[y][x]["wetness"] = avgWetness * wetnessMult + terrainAttributes[y][x]["wetness"] * (1-wetnessMult)
+
+                    
+                    #print(x, y, upwindTiles)
+                    #print(wetnessMult)
+        terrainAttributes = newTerrainAttributes
+
+    for y in range(tH):
+        for x in range(tW):
+            terrainAttributes[y][x]["color"] = lerpRgb(terrainAttributes[y][x]["color"], "rgb(255,1,255)", terrainAttributes[y][x]["wetness"]*50)
 
     for i in range(riverIter):
         bases = 0
@@ -206,5 +249,6 @@ def genTerrain(seed):
 console = Console()
 terrain = genTerrain("random")
 #782879977003
+#619797084012
 for line in terrain:
     console.print(line)

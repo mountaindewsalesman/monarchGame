@@ -5,6 +5,7 @@ import time
 import math
 import random
 from perlin_noise import PerlinNoise
+from countryNameGen import genNames
 
 def lerpRgb(color1, color2, percent):
     # Convert percent (0–100) to 0–1
@@ -28,39 +29,44 @@ def lerpRgb(color1, color2, percent):
 
 def genTerrain(seed):
     #process seed
+    print("Parsing seed and initializing...")
     if seed == "random":
         seed = time.time_ns()
     
     seed = abs(int(seed))
-    if(seed > 999999999999):
-        seed = seed % 999999999999
+    if(seed > 999999999999999):
+        seed = seed % 999999999999999
     if(seed == 0):
         seed = 1
-
-    print(seed)
+    print("Seed generated: "+str(seed))
     #Get base terrain values
     noise = PerlinNoise(octaves=6, seed=seed)
     random.seed(seed)
     tW, tH = 88,88
+    tScale = 88
     roughZoom = 3
     mtnZoom = 0.5
     mtnPercent = 7
     wtrPercent = 40
-    riverPercentMtn = 3
-    riverPercentGrass = 0.3
+
+    lightForestPercent = 40
+    denseForestPercent = 20
+
+    maxRiverPercent = 5
+
     riverIter = 30
-    windIter = 30
+    windIter = 15
     #1 block = 10km
 
-
+    print("Generating base noise...")
     rough = [
-        [(noise([(i/tW)*roughZoom, (j/tH)*roughZoom]) * 0.2) for j in range(tW)] # Multiplied by 0.2
+        [(noise([(i/tScale)*roughZoom, (j/tScale)*roughZoom]) * 0.2) for j in range(tW)] # Multiplied by 0.2
         for i in range(tH)
     ]
 
     
     mountains = [
-        [(noise([(i/tW)*mtnZoom, (j/tH)*mtnZoom])*1.1) for j in range(tW)]
+        [(noise([(i/tScale)*mtnZoom, (j/tScale)*mtnZoom])*1.1) for j in range(tW)]
         for i in range(tH)
     ]
 
@@ -68,6 +74,8 @@ def genTerrain(seed):
         [rough[i][j] + mountains[i][j] for j in range(tW)]
         for i in range(tH)
     ]
+
+    print("Generating water and mountain levels...")
 
     terrain1D = list(chain.from_iterable(terrain))
     terrain1D.sort()
@@ -82,6 +90,8 @@ def genTerrain(seed):
 
     water_threshold = int((water_threshold + 1) * 127.5)
     mtn_threshold = int((mtn_threshold + 1) * 127.5)
+
+
     
 
 
@@ -99,33 +109,31 @@ def genTerrain(seed):
 
         if(v < water_threshold):
             # Water
-            til = {"color": f"rgb(1,1,{int(v*1.8)})", "type": "ocean", "height": v}
+            til = {"color": f"rgb(1,1,{int(v*1.8)})", "biome": "ocean", "height": v}
         elif(v < water_threshold + 6):
-            til = {"color": f"rgb(230,{random.randint(190,210)},115)", "type": "sand", "height": v}
+            til = {"color": f"rgb(230,{random.randint(190,210)},115)", "biome": "coast", "height": v}
         elif(v > mtn_threshold + 20):
             sn = min(255, int((v - mtn_threshold) * 1.5) + 200)
-            til = {"color": f"rgb({sn},{sn},{sn})", "type": "snowPeak", "height": v}
+            til = {"color": f"rgb({sn},{sn},{sn})", "biome": "snowy peaks", "height": v}
         elif(v > mtn_threshold+random.randint(-5, 5)):
-            #if(random.uniform(0, 100) < riverPercentMtn):
-            #    til = {"color": f"rgb(30,80,{random.randint(180, 255)})", "type": "riverBase", "height": v}
-            #else:
+
             c = int((v - mtn_threshold+random.randint(55,65)) * 1.5)
             c = max(1, min(255, c))
-            til = {"color": f"rgb({c},{c},{c})", "type": "rock", "height": v}
+            til = {"color": f"rgb({c},{c},{c})", "biome": "mountain", "height": v}
         else:
-            #if(random.uniform(0, 100) < riverPercentGrass):
-            #    til = {"color": f"rgb(30,80,{random.randint(180, 255)})", "type": "riverBase", "height": v}
-            #else:
-            til = {"color": f"rgb(1,{(v - water_threshold)+130 + random.randint(-5, 5)},1)", "type": "grass", "height": v}
+
+            til = {"color": f"rgb(1,{(v - water_threshold)+130 + random.randint(-5, 5)},1)", "biome": "grassTEMP", "height": v}
 
         return til
+    print("Generating basic biomes...")
     terrainAttributes = [[baseBiomes(terrain[y][x]) for x in range(tW)] for y in range(tH)]
 
     #Generate wind map
+    print("Generating wind map...")
     windDir = [random.choice([-1, 1]), random.choice([-1, 1])]
     windNoised1 = PerlinNoise(octaves=2, seed=seed+1)
     windNoised2 = PerlinNoise(octaves=2, seed=seed+2)
-    windMap = [[[windNoised1([(i/tW)*mtnZoom*1.5, (j/tH)*mtnZoom*1.5]), windNoised2([(i/tW)*mtnZoom, (j/tH)*mtnZoom])] for j in range(tW)] for i in range(tH)]
+    windMap = [[[windNoised1([(i/tScale)*mtnZoom*1.5, (j/tScale)*mtnZoom*1.5]), windNoised2([(i/tScale)*mtnZoom, (j/tScale)*mtnZoom])] for j in range(tW)] for i in range(tH)]
     windMapWeight = 0.4
     windMap = [[(windMap[y][x][0]*2*windMapWeight + windDir[0]*(1-windMapWeight), windMap[y][x][1]*2*windMapWeight + windDir[1]*(1-windMapWeight)) for x in range(tW)] for y in range(tH)]
 
@@ -133,20 +141,21 @@ def genTerrain(seed):
     #import numpy as np, matplotlib.pyplot as plt; f=np.array(windMap)[::4,::4]; y,x=np.mgrid[0:f.shape[0],0:f.shape[1]]; plt.quiver(x,y,f[:,:,0],f[:,:,1], angles='xy', scale_units='xy', scale=1); plt.gca().invert_yaxis(); plt.show()
     ##
     terrainAttributes = [[{**terrainAttributes[y][x], "wetness": 0} for x in range(tW)] for y in range(tH)]
-
+    print("Running precipitation simulation...")
     knownOcean = []
     for y in range(tH):
         for x in range(tW):
-            if terrainAttributes[y][x]["type"] == "ocean":
+            if terrainAttributes[y][x]["biome"] == "ocean":
                 terrainAttributes[y][x]["wetness"] = 1
                 if(not knownOcean):
                     knownOcean = [x, y]
 
     for i in range(windIter):
+        print("Wind iteration "+str(i+1)+"/"+str(windIter))
         newTerrainAttributes = [[tile.copy() for tile in row] for row in terrainAttributes]
         for y in range(tH):
             for x in range(tW):
-                if not terrainAttributes[y][x]["type"] == "ocean":
+                if not terrainAttributes[y][x]["biome"] == "ocean":
                     upwindTiles = [[x-windMap[y][x][0], y-windMap[y][x][1]], [x-windMap[y][x][0]*2, y-windMap[y][x][1]*2], [x-windMap[y][x][0]*3, y-windMap[y][x][1]*3]]
                     
                     upwindTiles = [
@@ -168,7 +177,7 @@ def genTerrain(seed):
                         avgWetness = 0
                         avgSlope = 0
                         for i in range (dirLen):
-                            if(terrainAttributes[upwindTiles[i][1]][upwindTiles[i][0]]["type"] == "ocean"):
+                            if(terrainAttributes[upwindTiles[i][1]][upwindTiles[i][0]]["biome"] == "ocean"):
                                 avgWetness = 1
                                 avgSlope = 0
                                 dirLen = 1
@@ -179,7 +188,7 @@ def genTerrain(seed):
                         avgWetness /= dirLen
                         avgSlope /= dirLen
                         #20 is like how much the slopiness affects the wetness. Higher means less effect, lower means more effect.
-                        wetnessMult = 1/(1+math.exp(-avgSlope/3))
+                        wetnessMult = 1/(1+math.exp(-avgSlope/10))
                         
                         newTerrainAttributes[y][x]["wetness"] = avgWetness * wetnessMult + terrainAttributes[y][x]["wetness"] * (1-wetnessMult)
 
@@ -188,16 +197,47 @@ def genTerrain(seed):
                     #print(wetnessMult)
         terrainAttributes = newTerrainAttributes
 
+   
+    minMaxWetness = [0, 0]
+    minMaxHeight = [0, 0]
     for y in range(tH):
         for x in range(tW):
-            terrainAttributes[y][x]["color"] = lerpRgb(terrainAttributes[y][x]["color"], "rgb(255,1,255)", terrainAttributes[y][x]["wetness"]*50)
+            minMaxWetness[0] = min(minMaxWetness[0], terrainAttributes[y][x]["wetness"])
+            minMaxWetness[1] = max(minMaxWetness[1], terrainAttributes[y][x]["wetness"])
+            minMaxHeight[0] = min(minMaxHeight[0], terrainAttributes[y][x]["height"])
+            minMaxHeight[1] = max(minMaxHeight[1], terrainAttributes[y][x]["height"])
+    ##DEBUG WETNESSMAP
+            # if not terrainAttributes[y][x]["biome"] == "ocean":
+            #     terrainAttributes[y][x]["color"] = lerpRgb(terrainAttributes[y][x]["color"], "rgb(255,1,255)", terrainAttributes[y][x]["wetness"]*50)
+    #print(minMaxWetness)
+    #print(minMaxHeight)
+    #SHOWS WETNESS
 
+    #generate resources &
+
+    
+    #rivers
+    for y in range(tH):
+        for x in range(tW):
+            if terrainAttributes[y][x]["biome"] != "ocean":
+                wetPercent = (terrainAttributes[y][x]["wetness"]-minMaxWetness[0])/(minMaxWetness[1]-minMaxWetness[0])
+                heightPercent = (terrainAttributes[y][x]["height"]-minMaxHeight[0])/(minMaxHeight[1]-minMaxHeight[0])
+                
+                heightReliance = 1.7 #greater than 1
+
+                riverPercent = (((wetPercent/heightReliance + (heightReliance-1)/heightReliance)*(heightPercent))**1.5)*maxRiverPercent
+                if(random.uniform(0, 100) < riverPercent and not terrainAttributes[y][x]["biome"] == "snowy peaks"):
+                    terrainAttributes[y][x]["biome"] = "riverBase"
+                    terrainAttributes[y][x]["color"] = f"rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})"
+
+    print("Running river flow simulation...")
     for i in range(riverIter):
+        print("River iteration "+str(i+1)+"/"+str(riverIter))
         bases = 0
         newTerrainAttributes = [[tile.copy() for tile in row] for row in terrainAttributes]
         for y in range(tH):
             for x in range(tW):
-                if terrainAttributes[y][x]["type"] == "riverBase":
+                if terrainAttributes[y][x]["biome"] == "riverBase":
                     bases += 1
                     directions = []
                     if y > 0:
@@ -210,7 +250,7 @@ def genTerrain(seed):
                         directions.append((y, x+1))
                     directions = [ 
                         d for d in directions 
-                        if terrainAttributes[d[0]][d[1]]["type"] not in ["riverBase", "snowPeak"] 
+                        if terrainAttributes[d[0]][d[1]]["biome"] not in ["riverBase", "snowy peaks"] 
                         and terrainAttributes[d[0]][d[1]]["height"] < terrainAttributes[y][x]["height"]
                     ]
                     if len(directions) > 0:
@@ -222,33 +262,216 @@ def genTerrain(seed):
                             if terrainAttributes[direction[0]][direction[1]]["height"] < terrainAttributes[next_tile[0]][next_tile[1]]["height"]:
                                 next_tile = direction
 
-                        if(terrainAttributes[next_tile[0]][next_tile[1]]["type"] != "ocean" and terrainAttributes[next_tile[0]][next_tile[1]]["type"] != "river"):
-                            newTerrainAttributes[next_tile[0]][next_tile[1]]["color"] = f"rgb(50,80,{random.randint(180, 255)})"
-                            newTerrainAttributes[next_tile[0]][next_tile[1]]["type"] = "riverBase"
-                        newTerrainAttributes[y][x]["type"] = "river"
-                        newTerrainAttributes[y][x]["color"] = f"rgb(30,80,{random.randint(180, 255)})"
+                        if(terrainAttributes[next_tile[0]][next_tile[1]]["biome"] != "ocean" and terrainAttributes[next_tile[0]][next_tile[1]]["biome"] != "freshwater"):
+                            #slow propigation in dry places
+                            if(random.uniform(0, 1) < terrainAttributes[next_tile[0]][next_tile[1]]["wetness"]**0.3 or terrainAttributes[next_tile[0]][next_tile[1]]["wetness"] > 0.5):
+                                newTerrainAttributes[next_tile[0]][next_tile[1]]["color"] = f"rgb(50,80,{random.randint(180, 255)})"
+                                newTerrainAttributes[next_tile[0]][next_tile[1]]["biome"] = "riverBase"
+                        newTerrainAttributes[y][x]["biome"] = "freshwater"
+                        newTerrainAttributes[y][x]["color"] = f"rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})"
                     else:
-                        newTerrainAttributes[y][x]["color"] = f"rgb(30,80,{random.randint(180, 255)})"
+                        newTerrainAttributes[y][x]["color"] = f"rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})"
         terrainAttributes = newTerrainAttributes
 
+    #forest biomes
+    print("Generating advanced biomes...")
+    wet1d = []
+    for y in range(tH):
+        for x in range(tW):
+            if terrainAttributes[y][x]["biome"] == "grassTEMP":
+                wet1d.append(terrainAttributes[y][x]["wetness"])
+    wet1d.sort()
+    lightForestIndex = int(len(wet1d) * (1 - (lightForestPercent / 100)))
+    denseForestIndex = int(len(wet1d) * (1 - ((lightForestPercent + denseForestPercent) / 100)))
+    lightForestThreshold = wet1d[lightForestIndex]
+    denseForestThreshold = wet1d[denseForestIndex]       
+    print(lightForestThreshold, denseForestThreshold)         
+
+    for y in range(tH):
+        for x in range(tW):
+            if terrainAttributes[y][x]["biome"] == "grassTEMP":
+                if terrainAttributes[y][x]["wetness"] > lightForestThreshold:
+                    terrainAttributes[y][x]["biome"] = "dense forest"
+                    terrainAttributes[y][x]["color"] = lerpRgb(terrainAttributes[y][x]["color"], "rgb(1,1,1)", 50)
+                elif terrainAttributes[y][x]["wetness"] > denseForestThreshold:
+                    terrainAttributes[y][x]["biome"] = "light forest"
+                    terrainAttributes[y][x]["color"] = lerpRgb(terrainAttributes[y][x]["color"], "rgb(40,60,1)", 50)
+                else:
+                    terrainAttributes[y][x]["biome"] = "plains"
+
+    #genrate resources
+    print("Generating resources...")
+    orePerlin = PerlinNoise(octaves=6, seed=seed+3)
+    oreMap = [[orePerlin([(i/tScale)*mtnZoom*3, (j/tScale)*mtnZoom*3]) for j in range(tW)] for i in range(tH)]
+    oreMap = [[(oreMap[y][x]+1)*0.5 for x in range(tW)] for y in range(tH)]
+    ##DEBUG OREMAP
+    #import numpy as np, matplotlib.pyplot as plt; f=np.array(oreMap)[::1,::1]; plt.imshow(f, cmap='gray', vmin=0, vmax=1); plt.colorbar(); plt.show()
+    ##
+
+    print("Running resource distribution simulation...")
+    for y in range(tH):
+        if y % 10 == 0:
+            print("Resource distribution row "+str(y+1)+"/"+str(tH))
+        for x in range(tW):
+            if "resource" not in terrainAttributes[y][x]:
+                terrainAttributes[y][x]["resource"] = {"type": "none", "quantity": 0, "color": "rgb(255,255,255)"}
+            #stone, then ore (overwrites), then wood (does not overwrite), then plains, then river+clay/gold (overwrites all)
+            if(terrainAttributes[y][x]["biome"] == "mountain"):
+                qAvg = 1000
+                qRange = 500
+                qty = random.randint(qAvg - qRange, qAvg + qRange)
+
+
+                cAvg = 95
+                cRange = 5
+                terrainAttributes[y][x]["resource"] = {"type": "stone", "quantity": qty, "color": f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}
+                #20 is the range, 60 is avg
+            if(terrainAttributes[y][x]["biome"] == "snowy peaks"):
+                qAvg = 600
+                qRange = 300
+                qty = random.randint(qAvg - qRange, qAvg + qRange)
+                cAvg = 105
+                cRange = 10
+                terrainAttributes[y][x]["resource"] = {"type": "stone", "quantity": qty, "color": f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}
+            if(terrainAttributes[y][x]["height"] > mtn_threshold - 35):
+                #ore may overetite stone
+                if(oreMap[y][x] < random.uniform(0.3, 0.5)):
+                    qAvg = 500
+                    qRange = 250
+                    qty = random.randint(qAvg - qRange, qAvg + qRange)
+
+                    cAvg = 200
+                    cRange = 20
+                    terrainAttributes[y][x]["resource"] = {"type": "ore", "quantity": qty, "color": f"rgb(100,150,{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}
+            if(terrainAttributes[y][x]["biome"] == "dense forest" and terrainAttributes[y][x]["resource"]["type"] == "none"):
+                qAvg = 500
+                qRange = 150
+                qty = random.randint(qAvg - qRange, qAvg + qRange)
+
+                cAvg = 100
+                cRange = 10
+                terrainAttributes[y][x]["resource"] = {"type": "wood", "quantity": qty, "color": f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.5)},30)"}
+            if(terrainAttributes[y][x]["biome"] == "light forest" and  terrainAttributes[y][x]["resource"]["type"] == "none"):
+                qAvg = 300
+                qRange = 100
+                qty = random.randint(qAvg - qRange, qAvg + qRange)
+
+                cAvg = 110
+                cRange = 10
+                terrainAttributes[y][x]["resource"] = {"type": "wood", "quantity": qty, "color": f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.5)},30)"}
+            if(terrainAttributes[y][x]["biome"] == "freshwater"):
+                #generate river
+                qty = -1
+                terrainAttributes[y][x]["resource"] = {"type": "freshwater", "quantity": qty, "color": lerpRgb(terrainAttributes[y][x]["color"], "rgb(1,1,255)", 40)}
+
+                #clay and gold
+                adj = [(y-1, x), (y+1, x), (y, x-1), (y, x+1), (y-1, x-1), (y-1, x+1), (y+1, x-1), (y+1, x+1)]
+                adj = [a for a in adj if a[0] >= 0 and a[0] < tH and a[1] >= 0 and a[1] < tW]
+                for a in adj:
+                    if terrainAttributes[a[0]][a[1]]["biome"] != "freshwater" and terrainAttributes[a[0]][a[1]]["biome"] != "ocean" and random.uniform(0, 1) < 0.7: ##CLAY PERCENT
+                        qAvg = 500
+                        qRange = 150
+                        qty = random.randint(qAvg - qRange, qAvg + qRange)
+
+                        cAvg = 200
+                        cRange = 10
+                        terrainAttributes[a[0]][a[1]]["resource"] = {"type": "clay", "quantity": qty, "color": f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},100,100)"}
+            if(terrainAttributes[y][x]["biome"] == "plains" and terrainAttributes[y][x]["resource"]["type"] == "none"):
+                qty = -1
+                terrainAttributes[y][x]["resource"] = {"type": "agricultureSoil", "quantity": qty, "color": f"rgb(160,80,{random.randint(200, 250)})"} 
+            if(terrainAttributes[y][x]["biome"] == "ocean" or terrainAttributes[y][x]["biome"] == "coast" and terrainAttributes[y][x]["resource"]["type"] == "none"):
+                #generate river
+                qty = -1
+                terrainAttributes[y][x]["resource"] = {"type": "salt water", "quantity": qty, "color": "rgb(1,10,80)"}
+                if terrainAttributes[y][x]["biome"] == "coast" and random.uniform(0, 1) < 0.4: ##STONE PERCENT IN COAST
+                    qAvg = 1000
+                    qRange = 500
+                    qty = random.randint(qAvg - qRange, qAvg + qRange)
+                    cAvg = 95
+                    cRange = 5
+                    terrainAttributes[y][x]["resource"] = {"type": "stone", "quantity":qty, "color": f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}  
+            if(terrainAttributes[y][x]["height"] > mtn_threshold - 20 and terrainAttributes[y][x]["height"] < mtn_threshold + 10 and (terrainAttributes[y][x]["resource"]["type"] == "none" or terrainAttributes[y][x]["resource"]["type"] == "stone" or terrainAttributes[y][x]["resource"]["type"] == "wood")):
+                qAvg = 500
+                qRange = 250
+                qty = random.randint(qAvg - qRange, qAvg + qRange)
+
+                cAvg = 30
+                cRange = 10
+                terrainAttributes[y][x]["resource"] = {"type": "coal", "quantity": qty, "color": f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}
+    print("Resource distribution row "+str(tH)+"/"+str(tH)+" (complete)")       
+            
+    #Pass 2 - gold and fill empty with stone
+    print("Running secondary resource distribution simulation...")
+    for y in range(tH):
+        if y % 10 == 0:
+            print("Secondary resource distribution row "+str(y+1)+"/"+str(tH))
+        for x in range(tW):
+            if(terrainAttributes[y][x]["resource"]["type"] == "none"):
+                qAvg = 100
+                qRange = 50
+                qty = random.randint(qAvg - qRange, qAvg + qRange)
+                cAvg = 75
+                cRange = 5
+                terrainAttributes[y][x]["resource"] = {"type": "stone", "quantity": qty, "color": f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}
+            if terrainAttributes[y][x]["resource"]["type"] in ["clay", "ore"]:
+                if terrainAttributes[y][x]["resource"]["type"] == "clay":
+                    if random.uniform(0, 1) < 0.2: ##GOLD PERCENT IN CLAY
+                        qAvg = 50
+                        qRange = 20
+                        qty = random.randint(qAvg - qRange, qAvg + qRange)
+                        cAvg = 250
+                        cRange = 5
+                        terrainAttributes[y][x]["resource"] = {"type": "gold", "quantity": qty, "color": f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.84)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.24)})"}
+                else:
+                    if(random.uniform(0, 1) < 0.1): ##GOLD PERCENT IN ORE
+                        qAvg = 50
+                        qRange = 20
+                        qty = random.randint(qAvg - qRange, qAvg + qRange)
+                        cAvg = 250
+                        cRange = 5
+                        terrainAttributes[y][x]["resource"] = {"type": "gold", "quantity": qty, "color": f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.84)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.24)})"}
+    print("Secondary resource distribution row "+str(tH)+"/"+str(tH)+" (complete)")
+
+    #to generate countries, pick n random points on the map with a certain minimum distance apart
+    #use a cool voronoi algorithm thingy where the expand out from their points and claim tiles, with different tiles being "harder" to claim. 
+    #every update, plains may take 1 update, dense forest 1, dark 2, mountain 3, snowy peaks 5, river 5, ocean 10, and slope incereases too. 
+
     #Render the list
+
+    return terrainAttributes
+
+if __name__ == "__main__":
+    console = Console()
+    terrain = genTerrain("random")
+    tH = len(terrain)
+    tW = len(terrain[0])
+
+    ##render
     output = []
     for y in range(0, tH, 2):
         line = Text()
         for x in range(tW):
-            top = terrainAttributes[y][x]
-            bottom = terrainAttributes[y + 1][x] if y + 1 < tH else 0
+            top = terrain[y][x]
+            bottom = terrain[y + 1][x] if y + 1 < tH else 0
             line.append(
                 "▄",
                 style=f"{bottom['color']} on {top['color']}"
             )
 
         output.append(line)
-    return output
+    output.append(Text("\n\n"))
+    for y in range(0, tH, 2):
+        line = Text()
+        for x in range(tW):
+            top = terrain[y][x]
+            bottom = terrain[y + 1][x] if y + 1 < tH else 0
+            line.append(
+                "▄",
+                style=f"{bottom['resource']['color']} on {top['resource']['color']}"
+            )
 
-console = Console()
-terrain = genTerrain("random")
-#782879977003
-#619797084012
-for line in terrain:
-    console.print(line)
+        output.append(line)
+
+    console.clear()
+    for line in output:
+        console.print(line)

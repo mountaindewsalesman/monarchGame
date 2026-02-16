@@ -31,7 +31,7 @@ def genTerrain(seed):
     #process seed
     print("Parsing seed and initializing...")
     if seed == "random":
-        seed = time.time_ns()
+        seed = hash(str(time.time_ns()))
     
     seed = abs(int(seed))
     if(seed > 999999999999999):
@@ -482,7 +482,8 @@ def genTerrain(seed):
         
         # 2. The loop runs as long as there are points scheduled for the future
         while pointsToExpand:
-            print("Country gen iteration " + str(curIter) + " (usually finishes at iter 100-300)")
+            if(curIter % 10 == 0):
+                print("Country gen iteration " + str(curIter) + " (usually finishes at iter 100-300)")
             newPoints = [] 
             pendingPoints = [] 
             
@@ -541,8 +542,10 @@ def genTerrain(seed):
     return terrainAttributes
 
 if __name__ == "__main__":
+    startTime = int(time.time() * 1000)
+    
     console = Console()
-    terrain = genTerrain(273027945978771)
+    terrain = genTerrain("random")
     tH = len(terrain)
     tW = len(terrain[0])
 
@@ -603,3 +606,4 @@ if __name__ == "__main__":
     console.clear()
     for line in output:
         console.print(line)
+    print("Generation took " + str(int(time.time() * 1000)-startTime) + " ms")

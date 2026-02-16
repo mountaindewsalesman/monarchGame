@@ -4,7 +4,7 @@ from itertools import chain
 import time
 import math
 import random
-from perlin_noise import PerlinNoise
+from perlin_noise.perlin_noise import PerlinNoise
 from countryNameGen import genNames
 
 def lerpRgb(color1, color2, percent):

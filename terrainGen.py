@@ -25,7 +25,7 @@ def lerpRgb(color1, color2, percent):
     g = int(g1 + (g2 - g1) * t)
     b = int(b1 + (b2 - b1) * t)
 
-    return f'rgb({r},{g},{b})'
+    return f"rgb({r},{g},{b})"
 
 def genTerrain(seed):
     #process seed
@@ -112,20 +112,20 @@ def genTerrain(seed):
 
         if(v < water_threshold):
             # Water
-            til = {'color': f'rgb(1,1,{int(v*1.8)})', 'biome': 'ocean', 'height': v}
+            til = {'color': f"rgb(1,1,{int(v*1.8)})", 'biome': 'ocean', 'height': v}
         elif(v < water_threshold + 6):
-            til = {'color': f'rgb(230,{random.randint(190,210)},115)', 'biome': 'coast', 'height': v}
+            til = {'color': f"rgb(230,{random.randint(190,210)},115)", 'biome': 'coast', 'height': v}
         elif(v > mtn_threshold + 20):
             sn = min(255, int((v - mtn_threshold) * 1.5) + 200)
-            til = {'color': f'rgb({sn},{sn},{sn})', 'biome': 'snowy peaks', 'height': v}
+            til = {'color': f"rgb({sn},{sn},{sn})", 'biome': 'snowy peaks', 'height': v}
         elif(v > mtn_threshold+random.randint(-5, 5)):
 
             c = int((v - mtn_threshold+random.randint(55,65)) * 1.5)
             c = max(1, min(255, c))
-            til = {'color': f'rgb({c},{c},{c})', 'biome': 'mountain', 'height': v}
+            til = {'color': f"rgb({c},{c},{c})", 'biome': 'mountain', 'height': v}
         else:
 
-            til = {'color': f'rgb(1,{(v - water_threshold)+130 + random.randint(-5, 5)},1)', 'biome': 'grassTEMP', 'height': v}
+            til = {'color': f"rgb(1,{(v - water_threshold)+130 + random.randint(-5, 5)},1)", 'biome': 'grassTEMP', 'height': v}
 
         return til
     print('Generating basic biomes...')
@@ -231,7 +231,7 @@ def genTerrain(seed):
                 riverPercent = (((wetPercent/heightReliance + (heightReliance-1)/heightReliance)*(heightPercent))**1.5)*maxRiverPercent
                 if(random.uniform(0, 100) < riverPercent and not terrainAttributes[y][x]['biome'] == 'snowy peaks'):
                     terrainAttributes[y][x]['biome'] = 'riverBase'
-                    terrainAttributes[y][x]['color'] = f'rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})'
+                    terrainAttributes[y][x]['color'] = f"rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})"
 
     print('Running river flow simulation...')
     for i in range(riverIter):
@@ -268,12 +268,12 @@ def genTerrain(seed):
                         if(terrainAttributes[next_tile[0]][next_tile[1]]['biome'] != 'ocean' and terrainAttributes[next_tile[0]][next_tile[1]]['biome'] != 'freshwater'):
                             #slow propigation in dry places
                             if(random.uniform(0, 1) < terrainAttributes[next_tile[0]][next_tile[1]]['wetness']**0.3 or terrainAttributes[next_tile[0]][next_tile[1]]['wetness'] > 0.5):
-                                newTerrainAttributes[next_tile[0]][next_tile[1]]['color'] = f'rgb(50,80,{random.randint(180, 255)})'
+                                newTerrainAttributes[next_tile[0]][next_tile[1]]['color'] = f"rgb(50,80,{random.randint(180, 255)})"
                                 newTerrainAttributes[next_tile[0]][next_tile[1]]['biome'] = 'riverBase'
                         newTerrainAttributes[y][x]['biome'] = 'freshwater'
-                        newTerrainAttributes[y][x]['color'] = f'rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})'
+                        newTerrainAttributes[y][x]['color'] = f"rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})"
                     else:
-                        newTerrainAttributes[y][x]['color'] = f'rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})'
+                        newTerrainAttributes[y][x]['color'] = f"rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})"
         terrainAttributes = newTerrainAttributes
 
     #forest biomes
@@ -327,7 +327,7 @@ def genTerrain(seed):
 
                 cAvg = 95
                 cRange = 5
-                terrainAttributes[y][x]['resource'] = {'type': 'stone', 'quantity': qty, 'color': f'rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})'}
+                terrainAttributes[y][x]['resource'] = {'type': 'stone', 'quantity': qty, 'color': f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}
                 #20 is the range, 60 is avg
             if(terrainAttributes[y][x]['biome'] == 'snowy peaks'):
                 qAvg = 600
@@ -335,7 +335,7 @@ def genTerrain(seed):
                 qty = random.randint(qAvg - qRange, qAvg + qRange)
                 cAvg = 105
                 cRange = 10
-                terrainAttributes[y][x]['resource'] = {'type': 'stone', 'quantity': qty, 'color': f'rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})'}
+                terrainAttributes[y][x]['resource'] = {'type': 'stone', 'quantity': qty, 'color': f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}
             if(terrainAttributes[y][x]['height'] > mtn_threshold - 35):
                 #ore may overetite stone
                 if(oreMap[y][x] < random.uniform(0.3, 0.5)):
@@ -345,7 +345,7 @@ def genTerrain(seed):
 
                     cAvg = 200
                     cRange = 20
-                    terrainAttributes[y][x]['resource'] = {'type': 'ore', 'quantity': qty, 'color': f'rgb(100,150,{int(((qty-qAvg)/qRange)*cRange+cAvg)})'}
+                    terrainAttributes[y][x]['resource'] = {'type': 'ore', 'quantity': qty, 'color': f"rgb(100,150,{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}
             if(terrainAttributes[y][x]['biome'] == 'dense forest' and terrainAttributes[y][x]['resource']['type'] == 'none'):
                 qAvg = 500
                 qRange = 150
@@ -353,7 +353,7 @@ def genTerrain(seed):
 
                 cAvg = 100
                 cRange = 10
-                terrainAttributes[y][x]['resource'] = {'type': 'wood', 'quantity': qty, 'color': f'rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.5)},30)'}
+                terrainAttributes[y][x]['resource'] = {'type': 'wood', 'quantity': qty, 'color': f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.5)},30)"}
             if(terrainAttributes[y][x]['biome'] == 'light forest' and  terrainAttributes[y][x]['resource']['type'] == 'none'):
                 qAvg = 300
                 qRange = 100
@@ -361,7 +361,7 @@ def genTerrain(seed):
 
                 cAvg = 110
                 cRange = 10
-                terrainAttributes[y][x]['resource'] = {'type': 'wood', 'quantity': qty, 'color': f'rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.5)},30)'}
+                terrainAttributes[y][x]['resource'] = {'type': 'wood', 'quantity': qty, 'color': f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.5)},30)"}
             if(terrainAttributes[y][x]['biome'] == 'freshwater'):
                 #generate river
                 qty = -1
@@ -378,10 +378,10 @@ def genTerrain(seed):
 
                         cAvg = 200
                         cRange = 10
-                        terrainAttributes[a[0]][a[1]]['resource'] = {'type': 'clay', 'quantity': qty, 'color': f'rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},100,100)'}
+                        terrainAttributes[a[0]][a[1]]['resource'] = {'type': 'clay', 'quantity': qty, 'color': f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},100,100)"}
             if(terrainAttributes[y][x]['biome'] == 'plains' and terrainAttributes[y][x]['resource']['type'] == 'none'):
                 qty = -1
-                terrainAttributes[y][x]['resource'] = {'type': 'agricultureSoil', 'quantity': qty, 'color': f'rgb(160,80,{random.randint(200, 250)})'} 
+                terrainAttributes[y][x]['resource'] = {'type': 'agricultureSoil', 'quantity': qty, 'color': f"rgb(160,80,{random.randint(200, 250)})"} 
             if(terrainAttributes[y][x]['biome'] == 'ocean' or terrainAttributes[y][x]['biome'] == 'coast' and terrainAttributes[y][x]['resource']['type'] == 'none'):
                 #generate river
                 qty = -1
@@ -392,7 +392,7 @@ def genTerrain(seed):
                     qty = random.randint(qAvg - qRange, qAvg + qRange)
                     cAvg = 95
                     cRange = 5
-                    terrainAttributes[y][x]['resource'] = {'type': 'stone', 'quantity':qty, 'color': f'rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})'}  
+                    terrainAttributes[y][x]['resource'] = {'type': 'stone', 'quantity':qty, 'color': f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}  
             if(terrainAttributes[y][x]['height'] > mtn_threshold - 20 and terrainAttributes[y][x]['height'] < mtn_threshold + 10 and (terrainAttributes[y][x]['resource']['type'] == 'none' or terrainAttributes[y][x]['resource']['type'] == 'stone' or terrainAttributes[y][x]['resource']['type'] == 'wood')):
                 qAvg = 500
                 qRange = 250
@@ -400,7 +400,7 @@ def genTerrain(seed):
 
                 cAvg = 30
                 cRange = 10
-                terrainAttributes[y][x]['resource'] = {'type': 'coal', 'quantity': qty, 'color': f'rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})'}
+                terrainAttributes[y][x]['resource'] = {'type': 'coal', 'quantity': qty, 'color': f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}
     print('Resource distribution row '+str(tH)+'/'+str(tH)+' (complete)')       
             
     #Pass 2 - gold and fill empty with stone
@@ -415,7 +415,7 @@ def genTerrain(seed):
                 qty = random.randint(qAvg - qRange, qAvg + qRange)
                 cAvg = 75
                 cRange = 5
-                terrainAttributes[y][x]['resource'] = {'type': 'stone', 'quantity': qty, 'color': f'rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})'}
+                terrainAttributes[y][x]['resource'] = {'type': 'stone', 'quantity': qty, 'color': f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)},{int(((qty-qAvg)/qRange)*cRange+cAvg)})"}
             if terrainAttributes[y][x]['resource']['type'] in ['clay', 'ore']:
                 if terrainAttributes[y][x]['resource']['type'] == 'clay':
                     if random.uniform(0, 1) < 0.2: ##GOLD PERCENT IN CLAY
@@ -424,7 +424,7 @@ def genTerrain(seed):
                         qty = random.randint(qAvg - qRange, qAvg + qRange)
                         cAvg = 250
                         cRange = 5
-                        terrainAttributes[y][x]['resource'] = {'type': 'gold', 'quantity': qty, 'color': f'rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.84)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.24)})'}
+                        terrainAttributes[y][x]['resource'] = {'type': 'gold', 'quantity': qty, 'color': f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.84)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.24)})"}
                 else:
                     if(random.uniform(0, 1) < 0.1): ##GOLD PERCENT IN ORE
                         qAvg = 50
@@ -432,7 +432,7 @@ def genTerrain(seed):
                         qty = random.randint(qAvg - qRange, qAvg + qRange)
                         cAvg = 250
                         cRange = 5
-                        terrainAttributes[y][x]['resource'] = {'type': 'gold', 'quantity': qty, 'color': f'rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.84)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.24)})'}
+                        terrainAttributes[y][x]['resource'] = {'type': 'gold', 'quantity': qty, 'color': f"rgb({int(((qty-qAvg)/qRange)*cRange+cAvg)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.84)},{int((((qty-qAvg)/qRange)*cRange+cAvg)*0.24)})"}
     print('Secondary resource distribution row '+str(tH)+'/'+str(tH)+' (complete)')
 
     #to generate countries, pick n random points on the map with a certain minimum distance apart
@@ -558,7 +558,7 @@ if __name__ == '__main__':
             bottom = terrain[y + 1][x] if y + 1 < tH else 0
             line.append(
                 '▄',
-                style=f'{bottom['color']} on {top['color']}'
+                style=f"{bottom['color']} on {top['color']}"
             )
 
         output.append(line)
@@ -570,7 +570,7 @@ if __name__ == '__main__':
             bottom = terrain[y + 1][x] if y + 1 < tH else 0
             line.append(
                 '▄',
-                style=f'{bottom['resource']['color']} on {top['resource']['color']}'
+                style=f"{bottom['resource']['color']} on {top['resource']['color']}"
             )
 
         output.append(line)
@@ -583,22 +583,22 @@ if __name__ == '__main__':
             if('country' in bottom and 'country' in top):
                 line.append(
                     '▄',
-                    style=f'{bottom['country']['color']} on {top['country']['color']}'
+                    style=f"{bottom['country']['color']} on {top['country']['color']}"
                 )
             elif('country' in bottom):
                 line.append(
                     '▄',
-                    style=f'{bottom['country']['color']} on {'rgb(1,1,60)' if top['biome'] == 'ocean' else 'rgb(100,100,100)'}'
+                    style=f"{bottom['country']['color']} on {'rgb(1,1,60)' if top['biome'] == 'ocean' else 'rgb(100,100,100)'}"
                 )
             elif('country' in top):
                 line.append(
                     '▄',
-                    style=f'{'rgb(1,1,60)' if bottom['biome'] == 'ocean' else 'rgb(100,100,100)'} on {top['country']['color']}'
+                    style=f"{'rgb(1,1,60)' if bottom['biome'] == 'ocean' else 'rgb(100,100,100)'} on {top['country']['color']}"
                 )
             else:
                 line.append(
                     '▄',
-                    style=f'{'rgb(1,1,60)' if bottom['biome'] == 'ocean' else 'rgb(100,100,100)'} on {'rgb(1,1,60)' if top['biome'] == 'ocean' else 'rgb(100,100,100)'}'
+                    style=f"{'rgb(1,1,60)' if bottom['biome'] == 'ocean' else 'rgb(100,100,100)'} on {'rgb(1,1,60)' if top['biome'] == 'ocean' else 'rgb(100,100,100)'}"
                 )
 
         output.append(line)

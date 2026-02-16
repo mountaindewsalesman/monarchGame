@@ -52,6 +52,9 @@ def genTerrain(seed):
     lightForestPercent = 40
     denseForestPercent = 20
 
+    maxCountries = 7
+    countryCols = ["rgb(255,1,1)", "rgb(255,255,1)", "rgb(1,255,1)", "rgb(1,255,255)", "rgb(1,1,255)", "rgb(144,33,255)", "rgb(255,255,255)"]
+
     maxRiverPercent = 5
 
     riverIter = 30
@@ -436,13 +439,110 @@ def genTerrain(seed):
     #use a cool voronoi algorithm thingy where the expand out from their points and claim tiles, with different tiles being "harder" to claim. 
     #every update, plains may take 1 update, dense forest 1, dark 2, mountain 3, snowy peaks 5, river 5, ocean 10, and slope incereases too. 
 
-    #Render the list
+    #country starting points
+    print("Generating countries...")
+    minDist = 10
+    pointsToExpand = []
 
+    def genPoint(maxIter, name):
+        (x,y) = (random.randint(0, tW-1), random.randint(0, tH-1))
+        minRelDist = 999999
+        for point in pointsToExpand:
+            px, py = point["x"], point["y"]
+            if(math.sqrt((x-px)**2 + (y-py)**2) < minDist):
+                minRelDist = math.sqrt((x-px)**2 + (y-py)**2)
+        if(terrainAttributes[y][x]["biome"] != "snowy peaks" and terrainAttributes[y][x]["biome"] != "ocean" and minRelDist > minDist):
+            return {"name": name, "x": x, "y": y, "updateIter": 1}
+        elif(maxIter != 0):
+            return genPoint(maxIter-1, name)
+        else:
+            return False
+    
+    def genCountries():
+        pointsToExpand = []
+        names = genNames(maxCountries, seed)
+        for i in range(maxCountries):
+            newPoint = genPoint(5, names[i])
+            if newPoint:
+                pointsToExpand.append(newPoint)
+                
+        # 1. Change to a Dictionary mapping coordinates to their scheduled occupation turn
+        occupied_coords = {}
+        
+        # Pre-register our starting points into the dictionary and the terrain map
+        for p in pointsToExpand:
+            occupied_coords[(p["x"], p["y"])] = p["updateIter"]
+            c_idx = names.index(p["name"])
+            terrainAttributes[p["y"]][p["x"]]["country"] = {
+                "name": p["name"], 
+                "color": lerpRgb(countryCols[c_idx], terrainAttributes[p["y"]][p["x"]]["color"], 40)
+            }
+            
+        curIter = 0
+        
+        # 2. The loop runs as long as there are points scheduled for the future
+        while pointsToExpand:
+            print("Country gen iteration " + str(curIter) + " (usually finishes at iter 100-300)")
+            newPoints = [] 
+            pendingPoints = [] 
+            
+            for point in pointsToExpand:
+                if point["updateIter"] == curIter:
+                    x, y = point["x"], point["y"]
+                    
+                    # 3. VERIFY OWNERSHIP: Did a faster country steal this tile while we waited?
+                    current_owner = terrainAttributes[y][x].get("country", {}).get("name")
+                    if current_owner != point["name"]:
+                        continue # It was stolen! We cannot expand from here.
+                    
+                    for dx, dy in [(0, -1), (0, 1), (-1, 0), (1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1)]:
+                        nx, ny = x + dx, y + dy
+                        
+                        if 0 <= nx < tW and 0 <= ny < tH:
+                            biome = terrainAttributes[ny][nx]["biome"]
+                            
+                            travel_time = None
+                            randMod = random.randint(-1, 10)
+                            if biome in ["plains", "coast"]: travel_time = 2+randMod
+                            elif biome == "light forest": travel_time = 3+randMod
+                            elif biome == "dense forest": travel_time = 4+randMod
+                            elif biome == "freshwater": travel_time = 22+randMod
+                            elif biome == "mountain": travel_time = 5+randMod
+                            elif biome == "snowy peaks": travel_time = 20+randMod
+                            
+                            if travel_time is not None:
+                                future_iter = curIter + travel_time
+                                
+                                # 4. Check if unoccupied OR if we can get here FASTER
+                                if (nx, ny) not in occupied_coords or future_iter < occupied_coords[(nx, ny)]:
+                                    # Claim/Steal the tile and update the fastest time
+                                    occupied_coords[(nx, ny)] = future_iter
+                                    
+                                    c_idx = names.index(point["name"])
+                                    terrainAttributes[ny][nx]["country"] = {
+                                        "name": point["name"], 
+                                        "color": lerpRgb(countryCols[c_idx], terrainAttributes[ny][nx]["color"], 40)
+                                    }
+                                    
+                                    newPoints.append({"name": point["name"], "x": nx, "y": ny, "updateIter": future_iter})
+                                    
+                # If the point hasn't activated yet, keep it for the future
+                elif point["updateIter"] > curIter:
+                    pendingPoints.append(point)
+                                
+            # Replace the list with ONLY future points + newly generated ones
+            pendingPoints.extend(newPoints)
+            pointsToExpand = pendingPoints
+            
+            curIter += 1
+        
+        print("Expansion finished at iteration:", curIter)            
+    genCountries()
     return terrainAttributes
 
 if __name__ == "__main__":
     console = Console()
-    terrain = genTerrain("random")
+    terrain = genTerrain(273027945978771)
     tH = len(terrain)
     tW = len(terrain[0])
 
@@ -469,6 +569,34 @@ if __name__ == "__main__":
                 "▄",
                 style=f"{bottom['resource']['color']} on {top['resource']['color']}"
             )
+
+        output.append(line)
+    output.append(Text("\n\n"))
+    for y in range(0, tH, 2):
+        line = Text()
+        for x in range(tW):
+            top = terrain[y][x]
+            bottom = terrain[y + 1][x] if y + 1 < tH else 0
+            if('country' in bottom and 'country' in top):
+                line.append(
+                    "▄",
+                    style=f"{bottom['country']['color']} on {top['country']['color']}"
+                )
+            elif('country' in bottom):
+                line.append(
+                    "▄",
+                    style=f"{bottom['country']['color']} on {"rgb(1,1,60)" if top['biome'] == "ocean" else "rgb(100,100,100)"}"
+                )
+            elif('country' in top):
+                line.append(
+                    "▄",
+                    style=f"{"rgb(1,1,60)" if bottom['biome'] == "ocean" else "rgb(100,100,100)"} on {top['country']['color']}"
+                )
+            else:
+                line.append(
+                    "▄",
+                    style=f"{"rgb(1,1,60)" if bottom['biome'] == "ocean" else "rgb(100,100,100)"} on {"rgb(1,1,60)" if top['biome'] == "ocean" else "rgb(100,100,100)"}"
+                )
 
         output.append(line)
 

@@ -590,7 +590,7 @@ if __name__ == '__main__':
     startTime = int(time.time() * 1000)
     
     console = Console()
-    terrain, names = genTerrain('random', 176, 176, 100)
+    terrain, names = genTerrain(517919422000769, 150, 90, 25)
     tH = len(terrain)
     tW = len(terrain[0])
 
@@ -603,7 +603,7 @@ if __name__ == '__main__':
             bottom = terrain[y + 1][x] if y + 1 < tH else 0
             line.append(
                 '▄',
-                style=f"{'rgb(1,1,1)' if bottom['border'] else bottom['color']} on {'rgb(1,1,1)' if top['border'] else top['color']}"
+                style=f"{bottom['color']} on {top['color']}"
             )
 
         output.append(line)
@@ -628,17 +628,17 @@ if __name__ == '__main__':
             if('country' in bottom and 'country' in top):
                 line.append(
                     '▄',
-                    style=f"{bottom['country']['color']} on {top['country']['color']}"
+                    style=f"{'rgb(1,1,1)' if bottom['border'] else bottom['country']['color']} on {'rgb(1,1,1)' if top['border'] else  top['country']['color']}"
                 )
             elif('country' in bottom):
                 line.append(
                     '▄',
-                    style=f"{bottom['country']['color']} on {'rgb(1,1,60)' if top['biome'] == 'ocean' else 'rgb(100,100,100)'}"
+                    style=f"{'rgb(1,1,1)' if bottom['border'] else bottom['country']['color']} on {'rgb(1,1,60)' if top['biome'] == 'ocean' else 'rgb(100,100,100)'}"
                 )
             elif('country' in top):
                 line.append(
                     '▄',
-                    style=f"{'rgb(1,1,60)' if bottom['biome'] == 'ocean' else 'rgb(100,100,100)'} on {top['country']['color']}"
+                    style=f"{'rgb(1,1,60)' if bottom['biome'] == 'ocean' else 'rgb(100,100,100)'} on {'rgb(1,1,1)' if top['border'] else top['country']['color']}"
                 )
             else:
                 line.append(

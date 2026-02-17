@@ -476,14 +476,16 @@ def genTerrain(seed):
             terrainAttributes[p['y']][p['x']]['country'] = {
                 'name': p['name'], 
                 'color': lerpRgb(countryCols[c_idx], terrainAttributes[p['y']][p['x']]['color'], 40)
+                
             }
+            print(p)
             
         curIter = 0
         
         # 2. The loop runs as long as there are points scheduled for the future
         while pointsToExpand:
             if(curIter % 10 == 0):
-                print('Country gen iteration ' + str(curIter) + ' (usually finishes at iter 100-300)')
+                print('Country gen iteration ' + str(curIter) + ' (usually finishes at iter 300-500)')
             newPoints = [] 
             pendingPoints = [] 
             
@@ -510,6 +512,7 @@ def genTerrain(seed):
                             elif biome == 'freshwater': travel_time = 22+randMod
                             elif biome == 'mountain': travel_time = 5+randMod
                             elif biome == 'snowy peaks': travel_time = 20+randMod
+                            elif biome == 'ocean': travel_time = 30
                             
                             if travel_time is not None:
                                 future_iter = curIter + travel_time
@@ -520,10 +523,13 @@ def genTerrain(seed):
                                     occupied_coords[(nx, ny)] = future_iter
                                     
                                     c_idx = names.index(point['name'])
+
                                     terrainAttributes[ny][nx]['country'] = {
                                         'name': point['name'], 
                                         'color': lerpRgb(countryCols[c_idx], terrainAttributes[ny][nx]['color'], 40)
+                                        
                                     }
+                                        
                                     
                                     newPoints.append({'name': point['name'], 'x': nx, 'y': ny, 'updateIter': future_iter})
                                     
@@ -537,7 +543,11 @@ def genTerrain(seed):
             
             curIter += 1
         
-        print('Expansion finished at iteration:', curIter)            
+        for y in range(tH):
+            for x in range(tH):
+                if(terrainAttributes[y][x]['biome'] == 'ocean'):
+                    del terrainAttributes[y][x]['country']
+        print('Expansion finished at iteration:', curIter)     
     genCountries()
     return terrainAttributes
 

@@ -3,6 +3,7 @@ from rich.text import Text
 from itertools import chain
 import time
 import math
+import colorsys
 import random
 from perlin_noise.perlin_noise import PerlinNoise
 from countryNameGen import genNames
@@ -27,7 +28,7 @@ def lerpRgb(color1, color2, percent):
 
     return f"rgb({r},{g},{b})"
 
-def genTerrain(seed):
+def genTerrain(seed, w, h, countries):
     #process seed
     print('Parsing seed and initializing...')
     if seed == 'random':
@@ -42,7 +43,7 @@ def genTerrain(seed):
     #Get base terrain values
     noise = PerlinNoise(octaves=6, seed=seed)
     random.seed(seed)
-    tW, tH = 88,88
+    tW, tH = w,h
     tScale = 88
     roughZoom = 3
     mtnZoom = 0.5
@@ -52,8 +53,28 @@ def genTerrain(seed):
     lightForestPercent = 40
     denseForestPercent = 20
 
-    maxCountries = 7
-    countryCols = ['rgb(255,1,1)', 'rgb(255,255,1)', 'rgb(1,255,1)', 'rgb(1,255,255)', 'rgb(1,1,255)', 'rgb(144,33,255)', 'rgb(255,255,255)']
+    maxCountries = countries
+    countryCols = []
+    for i in range(maxCountries):
+        # Evenly divide the color wheel
+        hue = i / maxCountries 
+        
+        # Keep saturation and value at 1.0 for bright, vibrant colors.
+        # (If you want pastel colors, lower saturation to 0.5. If you want darker colors, lower value to 0.7)
+        saturation = 1.0
+        value = 1.0 
+        
+        # Convert HSV to RGB (returns floats between 0.0 and 1.0)
+        r_float, g_float, b_float = colorsys.hsv_to_rgb(hue, saturation, value)
+        
+        # Convert to 0-255 integers and format as your specific string
+        r = int(r_float * 255)
+        g = int(g_float * 255)
+        b = int(b_float * 255)
+        
+        # We use max(1, val) just in case your renderer gets mad at absolute zero
+        countryCols.append(f"rgb({max(1, r)},{max(1, g)},{max(1, b)})")
+
 
     maxRiverPercent = 5
 
@@ -274,6 +295,7 @@ def genTerrain(seed):
                         newTerrainAttributes[y][x]['color'] = f"rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})"
                     else:
                         newTerrainAttributes[y][x]['color'] = f"rgb(1,{random.randint(90, 110)},{random.randint(200, 255)})"
+                        newTerrainAttributes[y][x]['biome'] = 'freshwater'
         terrainAttributes = newTerrainAttributes
 
     #forest biomes
@@ -481,6 +503,8 @@ def genTerrain(seed):
             print(p)
             
         curIter = 0
+        cSizes = {name: 1 for name in names}
+        
         
         # 2. The loop runs as long as there are points scheduled for the future
         while pointsToExpand:
@@ -506,6 +530,7 @@ def genTerrain(seed):
                             
                             travel_time = None
                             randMod = random.randint(-1, 10)
+                            size_penalty = int(cSizes[point['name']]/10) ##size penalty
                             if biome in ['plains', 'coast']: travel_time = 2+randMod
                             elif biome == 'light forest': travel_time = 3+randMod
                             elif biome == 'dense forest': travel_time = 4+randMod
@@ -532,6 +557,7 @@ def genTerrain(seed):
                                         
                                     
                                     newPoints.append({'name': point['name'], 'x': nx, 'y': ny, 'updateIter': future_iter})
+                                    cSizes[point['name']] += 1
                                     
                 # If the point hasn't activated yet, keep it for the future
                 elif point['updateIter'] > curIter:
@@ -544,18 +570,27 @@ def genTerrain(seed):
             curIter += 1
         
         for y in range(tH):
-            for x in range(tH):
+            for x in range(tW):
+                terrainAttributes[y][x]['border'] = False
                 if(terrainAttributes[y][x]['biome'] == 'ocean'):
                     del terrainAttributes[y][x]['country']
-        print('Expansion finished at iteration:', curIter)     
-    genCountries()
-    return terrainAttributes
+                else:
+                    for dx, dy in [(0, 1), (1, 0)]:
+                        nx, ny = x + dx, y + dy
+                        if 0 <= nx < tW and 0 <= ny < tH:
+                            if('country' in terrainAttributes[ny][nx] and 'country' in terrainAttributes[y][x] and terrainAttributes[y][x]['country']['name'] != terrainAttributes[ny][nx]['country']['name']):
+                                terrainAttributes[y][x]['border'] = True
+
+        print('Expansion finished at iteration:', curIter)    
+        return names 
+    names = genCountries()
+    return terrainAttributes, names
 
 if __name__ == '__main__':
     startTime = int(time.time() * 1000)
     
     console = Console()
-    terrain = genTerrain('random')
+    terrain, names = genTerrain('random', 176, 176, 100)
     tH = len(terrain)
     tW = len(terrain[0])
 
@@ -568,7 +603,7 @@ if __name__ == '__main__':
             bottom = terrain[y + 1][x] if y + 1 < tH else 0
             line.append(
                 '▄',
-                style=f"{bottom['color']} on {top['color']}"
+                style=f"{'rgb(1,1,1)' if bottom['border'] else bottom['color']} on {'rgb(1,1,1)' if top['border'] else top['color']}"
             )
 
         output.append(line)
@@ -617,3 +652,5 @@ if __name__ == '__main__':
     for line in output:
         console.print(line)
     print('Generation took ' + str(int(time.time() * 1000)-startTime) + ' ms')
+    print(terrain[45][45])
+    print(names, len(names))

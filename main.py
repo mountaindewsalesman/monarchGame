@@ -1,29 +1,36 @@
 from textual.app import App, ComposeResult
-from textual.containers import Vertical
+from textual.containers import Vertical, Horizontal
 from textual.widgets import Static
-from textual.reactive import reactive
-import asyncio
+from textual.binding import Binding
 
-class LiveTextApp(App):
-    # Create a reactive variable
-    counter: reactive[int] = reactive(0)
+class mainApp(App):
+    BINDINGS = [
+        Binding("ctrl+c", "quit", "Quit")  # Use Ctrl+C instead
+    ]
+
+    CSS = """
+    #main {
+        width: 100;    
+        height: 30;     
+        border: solid white; 
+        align: center middle;
+        padding: 1;
+    }
+
+    .panel {
+        border: solid blue;  
+        padding: 1;
+    }
+    """
 
     def compose(self) -> ComposeResult:
-        # Add a Static widget to display text
-        yield Vertical(
-            Static("Starting...", id="live_text")
-        )
-
-    async def on_mount(self) -> None:
-        # Start a background task to update the counter
-        self.set_interval(1, self.update_counter)
-
-    def update_counter(self) -> None:
-        # Update the reactive variable
-        self.counter += 1
-        # Update the text in the widget
-        live_widget = self.query_one("#live_text", Static)
-        live_widget.update(f"Counter: {self.counter}")
+        with Vertical(id="main"):
+            with Horizontal():
+                yield Static("Top Left", classes="panel")
+                yield Static("Top Right", classes="panel")
+            with Horizontal():
+                yield Static("Bottom Left", classes="panel")
+                yield Static("Bottom Right", classes="panel")
 
 if __name__ == "__main__":
-    LiveTextApp().run()
+    mainApp().run()

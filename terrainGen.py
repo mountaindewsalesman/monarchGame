@@ -1,11 +1,9 @@
-from rich.console import Console
-from rich.text import Text
 from itertools import chain
 import time
 import math
 import colorsys
 import random
-from perlin_noise.perlin_noise import PerlinNoise
+from perlin_noise import PerlinNoise
 from countryNameGen import genNames
 
 def lerpRgb(color1, color2, percent):
@@ -587,6 +585,9 @@ def genTerrain(seed, w, h, countries):
     return terrainAttributes, names
 
 if __name__ == '__main__':
+    from rich.console import Console
+    from rich.text import Text
+
     startTime = int(time.time() * 1000)
     
     console = Console()

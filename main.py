@@ -9,19 +9,28 @@ class mainApp(App):
     ]
 
     CSS = """
+    Screen {
+        align: center middle;
+    }
     #main {
         width: 100;    
         height: 30;     
         border: solid white; 
-        align: center middle;
-        padding: 1;
     }
 
+        /* 1. Force the horizontal rows to share the vertical space equally */
+    Horizontal {
+        height: 1fr; 
+    }
+
+        /* 2. Force panels to stretch and share the layout equally */
     .panel {
         border: solid blue;  
         padding: 1;
-    }
-    """
+        width: 1fr;
+        height: 1fr;
+        content-align: center middle; /* Optional: Centers the text inside the panel */
+    }    """
 
     def compose(self) -> ComposeResult:
         with Vertical(id="main"):

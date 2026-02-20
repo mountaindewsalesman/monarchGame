@@ -587,11 +587,13 @@ def genTerrain(seed, w, h, countries):
 if __name__ == '__main__':
     from rich.console import Console
     from rich.text import Text
+    import os
+    os.environ["COLORTERM"] = "truecolor"    
 
     startTime = int(time.time() * 1000)
     
     console = Console()
-    terrain, names = genTerrain(517919422000769, 150, 90, 25)
+    terrain, names = genTerrain('random', 112, 112, 18)
     tH = len(terrain)
     tW = len(terrain[0])
 
@@ -653,5 +655,6 @@ if __name__ == '__main__':
     for line in output:
         console.print(line)
     print('Generation took ' + str(int(time.time() * 1000)-startTime) + ' ms')
-    print(terrain[45][45])
-    print(names, len(names))
+    print(str(len(names)), names)
+
+

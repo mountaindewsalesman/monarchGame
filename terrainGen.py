@@ -481,6 +481,11 @@ def genTerrain(seed, w, h, countries):
     def genCountries():
         pointsToExpand = []
         names = genNames(maxCountries, seed)
+        global countryColorMap
+        countryColorMap = {
+            names[i]: countryCols[i]
+            for i in range(len(names))
+        }
         for i in range(maxCountries):
             newPoint = genPoint(5, names[i])
             if newPoint:
@@ -582,7 +587,7 @@ def genTerrain(seed, w, h, countries):
         print('Expansion finished at iteration:', curIter)    
         return names 
     names = genCountries()
-    return terrainAttributes, names
+    return terrainAttributes, countryColorMap
 
 if __name__ == '__main__':
     from rich.console import Console
@@ -593,7 +598,7 @@ if __name__ == '__main__':
     startTime = int(time.time() * 1000)
     
     console = Console()
-    terrain, names = genTerrain('random', 112, 112, 18)
+    terrain, names = genTerrain('random', 112, 112, 16)
     tH = len(terrain)
     tW = len(terrain[0])
 
@@ -656,5 +661,3 @@ if __name__ == '__main__':
         console.print(line)
     print('Generation took ' + str(int(time.time() * 1000)-startTime) + ' ms')
     print(str(len(names)), names)
-
-
